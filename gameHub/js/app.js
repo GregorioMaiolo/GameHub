@@ -17,6 +17,7 @@ const snakeGame = document.getElementById("snakeGame");
 const placeholder = document.getElementById("placeholderGame");
 const viergewinntGame = document.getElementById("viergewinntGame");
 const tetrisGame = document.getElementById("tetrisGame");
+const chessGame = document.getElementById("chessGame");
 
 /* Game Info Elements */
 
@@ -87,6 +88,14 @@ const games = {
         category: "PUZZLE",
         instructions: "Move and rotate falling blocks to create complete horizontal lines. Every completed line gives you points. The game gets faster as your level increases.",
         controls: "Arrow Keys to move and rotate. SPACE to drop instantly. P to pause."
+    },
+
+    chess: {
+        title: "Schach",
+        description: "Klassisches Strategiespiel",
+        category: "STRATEGIE",
+        instructions: "Spielt zu zweit abwechselnd. Ziel ist es, den gegnerischen König schachmatt zu setzen.",
+        controls: "Klicke zuerst eine eigene Figur und dann ein markiertes Zielfeld."
     }
 
 };
@@ -258,6 +267,7 @@ function openGame(gameId) {
     if (!game) return;
 
     stopSnake();
+    stopChess();
 
     addRecentlyPlayed(gameId);
 
@@ -277,6 +287,7 @@ function openGame(gameId) {
     document.getElementById("memoryGame")?.classList.add("hidden");
     document.getElementById("numberguessGame")?.classList.add("hidden");
     tetrisGame.classList.add("hidden");
+    chessGame.classList.add("hidden");
 
 
     stopPong();
@@ -314,6 +325,11 @@ function openGame(gameId) {
         tetrisGame.classList.remove("hidden");
         initTetris();
 
+    } else if (gameId === "chess") {
+
+        chessGame.classList.remove("hidden");
+        initChess();
+
     }
 
     applyFilters();
@@ -326,6 +342,7 @@ function closeGame() {
 
     stopSnake();
     stopPong();
+    stopChess();
 
     stopTetris();
     tetrisGame.classList.add("hidden");
@@ -333,6 +350,7 @@ function closeGame() {
     snakeGame.classList.add("hidden");
     placeholder.classList.remove("hidden");
     viergewinntGame.classList.add("hidden");
+    chessGame.classList.add("hidden");
 
     document.getElementById("tictactoeGame")?.classList.add("hidden");
     document.getElementById("pongGame")?.classList.add("hidden");
