@@ -43,17 +43,27 @@ function initChess() {
                 <span><span class="chess-legend-piece white-piece">♔</span> Weiss</span>
                 <span><span class="chess-legend-piece black-piece">♚</span> Schwarz</span>
             </div>
-            <label class="chess-options" for="chessPromotion">
-                Bauernumwandlung
-                <select id="chessPromotion">
-                    <option value="q">Dame</option>
-                    <option value="r">Turm</option>
-                    <option value="b">Läufer</option>
-                    <option value="n">Springer</option>
-                </select>
-            </label>
             <div class="chess-board-wrap">
                 <div id="chessBoard" class="chess-board" role="grid" aria-label="Schachbrett"></div>
+                <div id="chessPromotionOverlay" class="chess-promotion-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="chessPromotionTitle">
+                    <div class="chess-promotion-panel">
+                        <h3 id="chessPromotionTitle">Bauernumwandlung</h3>
+                        <div id="chessPromotionChoices" class="chess-promotion-choices">
+                            <button class="chess-promotion-choice" type="button" data-promotion="q" aria-label="Dame wählen">
+                                <span class="chess-promotion-glyph"></span><span>Dame</span>
+                            </button>
+                            <button class="chess-promotion-choice" type="button" data-promotion="r" aria-label="Turm wählen">
+                                <span class="chess-promotion-glyph"></span><span>Turm</span>
+                            </button>
+                            <button class="chess-promotion-choice" type="button" data-promotion="b" aria-label="Läufer wählen">
+                                <span class="chess-promotion-glyph"></span><span>Läufer</span>
+                            </button>
+                            <button class="chess-promotion-choice" type="button" data-promotion="n" aria-label="Springer wählen">
+                                <span class="chess-promotion-glyph"></span><span>Springer</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
                 <div id="chessResultOverlay" class="chess-result-overlay hidden" role="status" aria-live="assertive">
                     <div class="chess-result-card">
                         <span class="chess-result-icon" aria-hidden="true">♚</span>
@@ -83,6 +93,8 @@ function initChess() {
     `;
 
     const boardElement = gameElement.querySelector("#chessBoard");
+    const promotionOverlay = gameElement.querySelector("#chessPromotionOverlay");
+    const promotionChoices = gameElement.querySelector("#chessPromotionChoices");
     const resultOverlay = gameElement.querySelector("#chessResultOverlay");
     const resultTitleElement = gameElement.querySelector("#chessResultTitle");
     const resultMessageElement = gameElement.querySelector("#chessResultMessage");
@@ -91,7 +103,6 @@ function initChess() {
     const modeElement = gameElement.querySelector("#chessMode");
     const colorElement = gameElement.querySelector("#chessColor");
     const colorLabelElement = gameElement.querySelector("#chessColorLabel");
-    const promotionElement = gameElement.querySelector("#chessPromotion");
     const restartButton = gameElement.querySelector("#chessRestart");
     const whiteCapturesElement = gameElement.querySelector("#whiteCaptures");
     const blackCapturesElement = gameElement.querySelector("#blackCaptures");
@@ -100,6 +111,7 @@ function initChess() {
     let state;
     let selected = null;
     let lastMove = null;
+    let pendingPromotion = null;
     let gameMode = "local";
     let playerOneColor = "white";
     let humanColor = "white";
@@ -127,6 +139,8 @@ function initChess() {
         state.positionCounts[positionKey(state)] = 1;
         selected = null;
         lastMove = null;
+        pendingPromotion = null;
+        promotionOverlay.classList.add("hidden");
         resultOverlay.classList.add("hidden");
         resultOverlay.classList.remove("is-checkmate");
         render();
@@ -571,7 +585,7 @@ function initChess() {
             if (!chessActive || state.turn === humanColor) return;
 
             const move = chooseComputerMove();
-            if (move) makeMove(move);
+            if (move) makeMove(move, "q");
         }, 120);
     }
 
@@ -757,7 +771,22 @@ function initChess() {
         resultOverlay.classList.remove("hidden");
     }
 
-    function makeMove(move, promotion = promotionElement.value) {
+    function showPromotionOptions(move) {
+        pendingPromotion = move;
+        const color = state.board[move.fromRow][move.fromCol].color;
+
+        promotionChoices.querySelectorAll("[data-promotion]").forEach(button => {
+            const type = button.dataset.promotion;
+            const glyph = button.querySelector(".chess-promotion-glyph");
+            glyph.className = `chess-promotion-glyph ${color}-piece`;
+            glyph.textContent = chessGlyphs[color][type];
+        });
+
+        promotionOverlay.classList.remove("hidden");
+        promotionChoices.querySelector("button").focus();
+    }
+
+    function makeMove(move, promotion) {
         applyMove(state, move, promotion);
         lastMove = move;
         selected = null;
@@ -773,6 +802,7 @@ function initChess() {
     boardElement.addEventListener("click", event => {
         if (
             !chessActive ||
+            pendingPromotion ||
             (gameMode === "computer" && state.turn !== humanColor)
         ) {
             return;
@@ -788,7 +818,16 @@ function initChess() {
         );
 
         if (targetMove) {
-            makeMove({ ...targetMove });
+            const move = { ...targetMove };
+
+            if (move.promotion) {
+                selected = null;
+                render();
+                showPromotionOptions(move);
+                return;
+            }
+
+            makeMove(move);
             return;
         }
 
@@ -800,6 +839,17 @@ function initChess() {
         }
 
         render();
+    });
+
+    promotionChoices.addEventListener("click", event => {
+        const choice = event.target.closest("[data-promotion]");
+        if (!choice || !pendingPromotion || !chessActive) return;
+
+        const move = pendingPromotion;
+        const promotion = choice.dataset.promotion;
+        pendingPromotion = null;
+        promotionOverlay.classList.add("hidden");
+        makeMove(move, promotion);
     });
 
     modeElement.addEventListener("change", () => {

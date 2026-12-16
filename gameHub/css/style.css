@@ -867,8 +867,7 @@ body {
     margin: 0 auto;
 }
 
-.chess-header,
-.chess-options {
+.chess-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -888,14 +887,6 @@ body {
     color: #c4b5fd;
 }
 
-.chess-options {
-    justify-content: flex-end;
-    margin-bottom: 12px;
-    color: #cbd5e1;
-    font-size: 14px;
-}
-
-.chess-options select,
 .chess-header button {
     padding: 9px 12px;
     border: 1px solid #383e4c;
@@ -1001,6 +992,73 @@ body {
     border-color: #f87171;
 }
 
+.chess-promotion-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    border-radius: 5px;
+    background: rgba(8, 12, 20, 0.78);
+}
+
+.chess-promotion-panel {
+    width: min(100%, 420px);
+    padding: 18px;
+    border: 1px solid #8b5cf6;
+    border-radius: 12px;
+    background: #191d28;
+    box-shadow: 0 12px 40px #0009;
+    text-align: center;
+}
+
+.chess-promotion-panel h3 {
+    margin-bottom: 14px;
+    color: #f3e5c4;
+    font-size: 18px;
+}
+
+.chess-promotion-choices {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.chess-promotion-choice {
+    display: flex;
+    min-width: 0;
+    min-height: 88px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 2px;
+    border: 1px solid #383e4c;
+    border-radius: 8px;
+    background: #252936;
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.chess-promotion-choice:hover,
+.chess-promotion-choice:focus-visible {
+    transform: translateY(-2px);
+    border-color: #a78bfa;
+    background: #343148;
+}
+
+.chess-promotion-choice > span:last-child {
+    font-size: 12px;
+}
+
+.chess-promotion-glyph {
+    font-family: "Segoe UI Symbol", "Arial Unicode MS", serif;
+    font-size: clamp(30px, 7vw, 46px);
+    line-height: 1;
+}
+
 .chess-result-icon {
     display: block;
     margin-bottom: 5px;
@@ -1063,14 +1121,16 @@ body {
 }
 
 .chess-square.white-piece,
-.chess-legend-piece.white-piece {
+.chess-legend-piece.white-piece,
+.chess-promotion-glyph.white-piece {
     color: #f3e5c4;
     -webkit-text-stroke: 1px #111827;
     text-shadow: 0 1px 3px #111827;
 }
 
 .chess-square.black-piece,
-.chess-legend-piece.black-piece {
+.chess-legend-piece.black-piece,
+.chess-promotion-glyph.black-piece {
     color: #111827;
     -webkit-text-stroke: 1px #f8fafc;
     text-shadow: 0 1px 3px #f8fafc;
