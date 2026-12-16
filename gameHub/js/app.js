@@ -94,7 +94,7 @@ const games = {
         title: "Schach",
         description: "Klassisches Strategiespiel",
         category: "STRATEGIE",
-        instructions: "Spielt zu zweit abwechselnd. Ziel ist es, den gegnerischen König schachmatt zu setzen.",
+        instructions: "Spiele lokal zu zweit oder gegen den Computer. Wähle Weiß, Schwarz oder lasse die Farbe zufällig bestimmen.",
         controls: "Klicke zuerst eine eigene Figur und dann ein markiertes Zielfeld."
     }
 

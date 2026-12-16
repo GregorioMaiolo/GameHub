@@ -909,16 +909,133 @@ body {
     background: #6366f1;
 }
 
+.chess-setup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.chess-setup label {
+    display: flex;
+    flex: 1 1 180px;
+    flex-direction: column;
+    gap: 6px;
+    color: #cbd5e1;
+    font-size: 13px;
+    text-align: left;
+}
+
+.chess-setup select {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid #383e4c;
+    border-radius: 7px;
+    color: white;
+    background: #252936;
+}
+
+.chess-legend {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin: 8px 0 12px;
+    color: #cbd5e1;
+    font-size: 14px;
+}
+
+.chess-legend > span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.chess-legend-piece {
+    font-family: "Segoe UI Symbol", "Arial Unicode MS", serif;
+    font-size: 28px;
+    line-height: 1;
+}
+
+.chess-board-wrap {
+    position: relative;
+    width: min(100%, 560px);
+    aspect-ratio: 1;
+    margin: 0 auto;
+}
+
 .chess-board {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
     grid-template-rows: repeat(8, minmax(0, 1fr));
-    width: min(100%, 560px);
-    aspect-ratio: 1;
-    margin: 0 auto;
+    width: 100%;
+    height: 100%;
     border: 5px solid #334155;
     border-radius: 5px;
     overflow: hidden;
+}
+
+.chess-result-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    border-radius: 5px;
+    background: rgba(8, 12, 20, 0.78);
+    animation: chess-result-fade-in 250ms ease-out both;
+}
+
+.chess-result-card {
+    width: min(100%, 330px);
+    padding: 22px;
+    border: 2px solid #a78bfa;
+    border-radius: 14px;
+    background: #191d28;
+    box-shadow: 0 12px 40px #0009;
+    text-align: center;
+    animation: chess-result-pop-in 350ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.chess-result-overlay.is-checkmate .chess-result-card {
+    border-color: #f87171;
+}
+
+.chess-result-icon {
+    display: block;
+    margin-bottom: 5px;
+    color: #f3e5c4;
+    font-family: "Segoe UI Symbol", "Arial Unicode MS", serif;
+    font-size: 46px;
+    line-height: 1;
+}
+
+.chess-result-card h3 {
+    margin: 0 0 8px;
+    color: #fca5a5;
+    font-size: 26px;
+}
+
+.chess-result-card p {
+    color: #e2e8f0;
+    font-size: 16px;
+}
+
+@keyframes chess-result-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes chess-result-pop-in {
+    from { opacity: 0; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chess-result-overlay,
+    .chess-result-card {
+        animation: none;
+    }
 }
 
 .chess-square {
@@ -943,6 +1060,20 @@ body {
 
 .chess-square.dark {
     background: #64748b;
+}
+
+.chess-square.white-piece,
+.chess-legend-piece.white-piece {
+    color: #f3e5c4;
+    -webkit-text-stroke: 1px #111827;
+    text-shadow: 0 1px 3px #111827;
+}
+
+.chess-square.black-piece,
+.chess-legend-piece.black-piece {
+    color: #111827;
+    -webkit-text-stroke: 1px #f8fafc;
+    text-shadow: 0 1px 3px #f8fafc;
 }
 
 .chess-square.selected {
@@ -1035,7 +1166,7 @@ body {
 }
 
 .chess-captured-piece.white {
-    color: #f8fafc;
+    color: #f3e5c4;
 }
 
 .chess-captured-piece.black {
@@ -1058,6 +1189,10 @@ body {
 
     .chess-capture-columns {
         grid-template-columns: 1fr;
+    }
+
+    .chess-setup {
+        flex-direction: column;
     }
 }
 

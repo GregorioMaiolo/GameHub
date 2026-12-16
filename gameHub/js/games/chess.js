@@ -1,4 +1,5 @@
 let chessActive = false;
+let chessComputerTimer = null;
 
 const chessGlyphs = {
     white: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
@@ -19,7 +20,28 @@ function initChess() {
                     <h2>Schach</h2>
                     <p id="chessStatus" aria-live="polite"></p>
                 </div>
-                <button id="chessRestart" type="button">Neues Spiel</button>
+                <button id="chessRestart" type="button">Spiel starten</button>
+            </div>
+            <div class="chess-setup">
+                <label for="chessMode">
+                    Spielmodus
+                    <select id="chessMode">
+                        <option value="local">Lokal zu zweit</option>
+                        <option value="computer">Gegen Computer</option>
+                    </select>
+                </label>
+                <label for="chessColor">
+                    <span id="chessColorLabel">Spieler 1 spielt</span>
+                    <select id="chessColor">
+                        <option value="white">Weiss</option>
+                        <option value="black">Schwarz</option>
+                        <option value="random">Zufällige Farbe</option>
+                    </select>
+                </label>
+            </div>
+            <div class="chess-legend" aria-label="Figurenfarben">
+                <span><span class="chess-legend-piece white-piece">♔</span> Weiss</span>
+                <span><span class="chess-legend-piece black-piece">♚</span> Schwarz</span>
             </div>
             <label class="chess-options" for="chessPromotion">
                 Bauernumwandlung
@@ -30,7 +52,16 @@ function initChess() {
                     <option value="n">Springer</option>
                 </select>
             </label>
-            <div id="chessBoard" class="chess-board" role="grid" aria-label="Schachbrett"></div>
+            <div class="chess-board-wrap">
+                <div id="chessBoard" class="chess-board" role="grid" aria-label="Schachbrett"></div>
+                <div id="chessResultOverlay" class="chess-result-overlay hidden" role="status" aria-live="assertive">
+                    <div class="chess-result-card">
+                        <span class="chess-result-icon" aria-hidden="true">♚</span>
+                        <h3 id="chessResultTitle"></h3>
+                        <p id="chessResultMessage"></p>
+                    </div>
+                </div>
+            </div>
             <div class="chess-coordinates" aria-hidden="true">
                 <span>a</span><span>b</span><span>c</span><span>d</span>
                 <span>e</span><span>f</span><span>g</span><span>h</span>
@@ -52,7 +83,14 @@ function initChess() {
     `;
 
     const boardElement = gameElement.querySelector("#chessBoard");
+    const resultOverlay = gameElement.querySelector("#chessResultOverlay");
+    const resultTitleElement = gameElement.querySelector("#chessResultTitle");
+    const resultMessageElement = gameElement.querySelector("#chessResultMessage");
+    const coordinatesElement = gameElement.querySelector(".chess-coordinates");
     const statusElement = gameElement.querySelector("#chessStatus");
+    const modeElement = gameElement.querySelector("#chessMode");
+    const colorElement = gameElement.querySelector("#chessColor");
+    const colorLabelElement = gameElement.querySelector("#chessColorLabel");
     const promotionElement = gameElement.querySelector("#chessPromotion");
     const restartButton = gameElement.querySelector("#chessRestart");
     const whiteCapturesElement = gameElement.querySelector("#whiteCaptures");
@@ -62,10 +100,13 @@ function initChess() {
     let state;
     let selected = null;
     let lastMove = null;
+    let gameMode = "local";
+    let playerOneColor = "white";
+    let humanColor = "white";
+    let boardFlipped = false;
     chessActive = true;
 
-    function newGame() {
-        chessActive = true;
+    function resetBoard() {
         const board = Array.from({ length: 8 }, () => Array(8).fill(null));
 
         for (let col = 0; col < 8; col++) {
@@ -86,8 +127,25 @@ function initChess() {
         state.positionCounts[positionKey(state)] = 1;
         selected = null;
         lastMove = null;
+        resultOverlay.classList.add("hidden");
+        resultOverlay.classList.remove("is-checkmate");
         render();
+    }
+
+    function startGame() {
+        clearTimeout(chessComputerTimer);
+        gameMode = modeElement.value;
+        const selectedColor = colorElement.value;
+        playerOneColor = selectedColor === "random"
+            ? (Math.random() < 0.5 ? "white" : "black")
+            : selectedColor;
+        humanColor = playerOneColor;
+        boardFlipped = playerOneColor === "black";
+        chessActive = true;
+        restartButton.textContent = "Neues Spiel";
+        resetBoard();
         updateStatus();
+        scheduleComputerTurn();
     }
 
     function cloneState(source) {
@@ -406,6 +464,117 @@ function initChess() {
         return moves;
     }
 
+    function materialScore(position) {
+        const values = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+        let score = 0;
+
+        position.board.forEach(row => row.forEach(piece => {
+            if (piece) {
+                score += values[piece.type] * (piece.color === humanColor ? -1 : 1);
+            }
+        }));
+
+        return score;
+    }
+
+    function searchScore(position, depth, alpha, beta) {
+        if (
+            position.halfmoveClock >= 100 ||
+            position.positionCounts[positionKey(position)] >= 3 ||
+            insufficientMaterial(position)
+        ) {
+            return 0;
+        }
+
+        const moves = allLegalMoves(position, position.turn);
+        const checked = isInCheck(position, position.turn);
+
+        if (moves.length === 0) {
+            if (!checked) return 0;
+            return position.turn === humanColor
+                ? -100000 - depth
+                : 100000 + depth;
+        }
+
+        if (depth === 0) return materialScore(position);
+
+        moves.sort((first, second) =>
+            capturedValue(position, second) - capturedValue(position, first)
+        );
+
+        const maximizing = position.turn !== humanColor;
+        let best = maximizing ? -Infinity : Infinity;
+
+        for (const move of moves) {
+            const next = cloneState(position);
+            applyMove(next, move);
+            const key = positionKey(next);
+            next.positionCounts[key] = (next.positionCounts[key] || 0) + 1;
+            const score = searchScore(next, depth - 1, alpha, beta);
+
+            if (maximizing) {
+                best = Math.max(best, score);
+                alpha = Math.max(alpha, best);
+            } else {
+                best = Math.min(best, score);
+                beta = Math.min(beta, best);
+            }
+
+            if (beta <= alpha) break;
+        }
+
+        return best;
+    }
+
+    function capturedValue(position, move) {
+        const piece = move.enPassant
+            ? position.board[move.fromRow][move.toCol]
+            : position.board[move.toRow][move.toCol];
+
+        return piece ? ({ p: 100, n: 320, b: 330, r: 500, q: 900 }[piece.type] || 0) : 0;
+    }
+
+    function chooseComputerMove() {
+        const moves = allLegalMoves(state, state.turn);
+        let bestScore = -Infinity;
+        let bestMoves = [];
+
+        for (const move of moves) {
+            const next = cloneState(state);
+            applyMove(next, move);
+            const key = positionKey(next);
+            next.positionCounts[key] = (next.positionCounts[key] || 0) + 1;
+            const score = searchScore(next, 2, -Infinity, Infinity);
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestMoves = [move];
+            } else if (score === bestScore) {
+                bestMoves.push(move);
+            }
+        }
+
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    }
+
+    function scheduleComputerTurn() {
+        if (
+            !chessActive ||
+            gameMode !== "computer" ||
+            state.turn === humanColor
+        ) {
+            return;
+        }
+
+        statusElement.textContent = "Der Computer überlegt …";
+        chessComputerTimer = setTimeout(() => {
+            if (!chessActive || state.turn === humanColor) return;
+
+            const move = chooseComputerMove();
+            if (move) makeMove(move);
+        }, 120);
+    }
+
     function positionKey(position) {
         const placement = position.board.map(row =>
             row.map(piece => piece ? `${piece.color[0]}${piece.type}` : "--").join("")
@@ -427,14 +596,14 @@ function initChess() {
         return `${placement} ${position.turn} ${rights || "-"} ${enPassant}`;
     }
 
-    function insufficientMaterial() {
-        const material = state.board.flat().filter(piece => piece && piece.type !== "k");
+    function insufficientMaterial(position) {
+        const material = position.board.flat().filter(piece => piece && piece.type !== "k");
         if (material.length === 0) return true;
         if (material.length === 1 && ["b", "n"].includes(material[0].type)) return true;
 
         return material.length > 0 &&
             material.every(piece => piece.type === "b") &&
-            new Set(state.board.flatMap((row, rowIndex) =>
+            new Set(position.board.flatMap((row, rowIndex) =>
                 row.map((piece, colIndex) =>
                     piece && piece.type === "b" ? (rowIndex + colIndex) % 2 : null
                 ).filter(squareColor => squareColor !== null)
@@ -451,8 +620,10 @@ function initChess() {
             : null;
         boardElement.innerHTML = "";
 
-        for (let row = 0; row < 8; row++) {
-            for (let col = 0; col < 8; col++) {
+        for (let visualRow = 0; visualRow < 8; visualRow++) {
+            for (let visualCol = 0; visualCol < 8; visualCol++) {
+                const row = boardFlipped ? 7 - visualRow : visualRow;
+                const col = boardFlipped ? 7 - visualCol : visualCol;
                 const square = document.createElement("button");
                 const piece = state.board[row][col];
                 const selectedSquare = selected && selected.row === row && selected.col === col;
@@ -469,7 +640,10 @@ function initChess() {
                     `${squareName(row, col)}${piece ? ` ${piece.color === "white" ? "weisse" : "schwarze"} ${pieceName(piece.type)}` : ""}`
                 );
 
-                if (piece) square.textContent = chessGlyphs[piece.color][piece.type];
+                if (piece) {
+                    square.textContent = chessGlyphs[piece.color][piece.type];
+                    square.classList.add(`${piece.color}-piece`);
+                }
                 if (selectedSquare) square.classList.add("selected");
                 if (legalTarget) {
                     square.classList.add(state.board[row][col] ? "legal-capture" : "legal-target");
@@ -491,6 +665,10 @@ function initChess() {
             }
         }
 
+        const files = boardFlipped ? "hgfedcba" : "abcdefgh";
+        coordinatesElement.innerHTML = [...files]
+            .map(file => `<span>${file}</span>`)
+            .join("");
         renderCaptures();
     }
 
@@ -533,9 +711,11 @@ function initChess() {
 
         if (moves.length === 0) {
             if (checked) {
-                statusElement.textContent =
-                    `Schachmatt! ${state.turn === "white" ? "Schwarze" : "Weisse"} gewinnt.`;
+                const winner = state.turn === "white" ? "Schwarz" : "Weiss";
+                showResult("Schachmatt!", `${winner} gewinnt.`, true);
+                statusElement.textContent = `Schachmatt! ${winner} gewinnt.`;
             } else {
+                showResult("Patt!", "Die Partie endet unentschieden.");
                 statusElement.textContent = "Patt – unentschieden.";
             }
             chessActive = false;
@@ -543,29 +723,60 @@ function initChess() {
         }
 
         if (state.halfmoveClock >= 100) {
+            showResult("Remis", "50-Züge-Regel");
             statusElement.textContent = "Remis durch die 50-Züge-Regel.";
             chessActive = false;
             return;
         }
 
         if (state.positionCounts[positionKey(state)] >= 3) {
+            showResult("Remis", "Dreifache Stellungswiederholung");
             statusElement.textContent = "Remis durch dreifache Stellungswiederholung.";
             chessActive = false;
             return;
         }
 
-        if (insufficientMaterial()) {
+        if (insufficientMaterial(state)) {
+            showResult("Remis", "Unzureichendes Material");
             statusElement.textContent = "Remis wegen unzureichendem Material.";
             chessActive = false;
             return;
         }
 
+        const turnOwner = gameMode === "computer"
+            ? (state.turn === humanColor ? "Du" : "Computer")
+            : `Spieler ${state.turn === playerOneColor ? "1" : "2"}`;
         statusElement.textContent =
-            `${state.turn === "white" ? "Weisse" : "Schwarze"} ist am Zug${checked ? " – Schach!" : ""}`;
+            `${state.turn === "white" ? "Weiss" : "Schwarz"} ist am Zug – ${turnOwner}${checked ? " (Schach!)" : ""}`;
+    }
+
+    function showResult(title, message, isCheckmate = false) {
+        resultTitleElement.textContent = title;
+        resultMessageElement.textContent = message;
+        resultOverlay.classList.toggle("is-checkmate", isCheckmate);
+        resultOverlay.classList.remove("hidden");
+    }
+
+    function makeMove(move, promotion = promotionElement.value) {
+        applyMove(state, move, promotion);
+        lastMove = move;
+        selected = null;
+
+        const key = positionKey(state);
+        state.positionCounts[key] = (state.positionCounts[key] || 0) + 1;
+
+        updateStatus();
+        render();
+        scheduleComputerTurn();
     }
 
     boardElement.addEventListener("click", event => {
-        if (!chessActive) return;
+        if (
+            !chessActive ||
+            (gameMode === "computer" && state.turn !== humanColor)
+        ) {
+            return;
+        }
 
         const square = event.target.closest(".chess-square");
         if (!square || !boardElement.contains(square)) return;
@@ -577,16 +788,7 @@ function initChess() {
         );
 
         if (targetMove) {
-            const move = { ...targetMove };
-            applyMove(state, move, promotionElement.value);
-            lastMove = move;
-            selected = null;
-
-            const key = positionKey(state);
-            state.positionCounts[key] = (state.positionCounts[key] || 0) + 1;
-
-            updateStatus();
-            render();
+            makeMove({ ...targetMove });
             return;
         }
 
@@ -600,10 +802,20 @@ function initChess() {
         render();
     });
 
-    restartButton.addEventListener("click", newGame);
-    newGame();
+    modeElement.addEventListener("change", () => {
+        colorLabelElement.textContent = modeElement.value === "computer"
+            ? "Deine Farbe"
+            : "Spieler 1 spielt";
+    });
+
+    restartButton.addEventListener("click", startGame);
+
+    chessActive = false;
+    resetBoard();
+    statusElement.textContent = "Spielmodus und Farbe wählen, dann starten.";
 }
 
 function stopChess() {
     chessActive = false;
+    clearTimeout(chessComputerTimer);
 }
