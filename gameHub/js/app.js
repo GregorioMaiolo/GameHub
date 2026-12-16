@@ -18,6 +18,7 @@ const placeholder = document.getElementById("placeholderGame");
 const viergewinntGame = document.getElementById("viergewinntGame");
 const tetrisGame = document.getElementById("tetrisGame");
 const chessGame = document.getElementById("chessGame");
+const sudokuGame = document.getElementById("sudokuGame");
 
 /* Game Info Elements */
 
@@ -96,6 +97,14 @@ const games = {
         category: "STRATEGIE",
         instructions: "Spiele lokal zu zweit oder gegen den Computer. Wähle Weiß, Schwarz oder lasse die Farbe zufällig bestimmen.",
         controls: "Klicke zuerst eine eigene Figur und dann ein markiertes Zielfeld."
+    },
+
+    sudoku: {
+        title: "Sudoku",
+        description: "Logikrätsel mit Zahlen",
+        category: "PUZZLE",
+        instructions: "Fülle das 9×9-Gitter so aus, dass jede Zahl von 1 bis 9 in jeder Zeile, Spalte und jedem 3×3-Block genau einmal vorkommt.",
+        controls: "Wähle ein freies Feld und danach eine Zahl. Mit den Pfeiltasten wechselst du das Feld."
     }
 
 };
@@ -268,6 +277,7 @@ function openGame(gameId) {
 
     stopSnake();
     stopChess();
+    stopSudoku();
 
     addRecentlyPlayed(gameId);
 
@@ -288,6 +298,7 @@ function openGame(gameId) {
     document.getElementById("numberguessGame")?.classList.add("hidden");
     tetrisGame.classList.add("hidden");
     chessGame.classList.add("hidden");
+    sudokuGame.classList.add("hidden");
 
 
     stopPong();
@@ -330,6 +341,11 @@ function openGame(gameId) {
         chessGame.classList.remove("hidden");
         initChess();
 
+    } else if (gameId === "sudoku") {
+
+        sudokuGame.classList.remove("hidden");
+        initSudoku();
+
     }
 
     applyFilters();
@@ -343,6 +359,7 @@ function closeGame() {
     stopSnake();
     stopPong();
     stopChess();
+    stopSudoku();
 
     stopTetris();
     tetrisGame.classList.add("hidden");
@@ -351,6 +368,7 @@ function closeGame() {
     placeholder.classList.remove("hidden");
     viergewinntGame.classList.add("hidden");
     chessGame.classList.add("hidden");
+    sudokuGame.classList.add("hidden");
 
     document.getElementById("tictactoeGame")?.classList.add("hidden");
     document.getElementById("pongGame")?.classList.add("hidden");
